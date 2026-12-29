@@ -17,8 +17,8 @@ if t.TYPE_CHECKING:
 
 SUPPORTED_SOURCE_FORMATS = (".svg", ".jpeg", ".jpg", ".png", ".tiff", ".tif")
 
-# Width the SVG source is rasterised to before scaling down. Larger than the
-# largest icon so every size is a downscale.
+# Longest-side size the SVG source is rasterised to before scaling down.
+# Larger than the largest icon so every size is a downscale.
 SVG_RENDER_WIDTH = 1024
 
 
@@ -84,8 +84,9 @@ def _render_svg(source: Path) -> "Image":
         raise ValueError(f"'{source!s}' could not be read as an SVG image")
 
     if drawing.width and drawing.height:
-        scale = SVG_RENDER_WIDTH / drawing.width
-        drawing.width, drawing.height = drawing.width * scale, drawing.height * scale
+        scale = SVG_RENDER_WIDTH / max(drawing.width, drawing.height)
+        drawing.width = max(1, drawing.width * scale)
+        drawing.height = max(1, drawing.height * scale)
         drawing.scale(scale, scale)
 
     # reportlab renders onto an opaque canvas. Render on two backgrounds and

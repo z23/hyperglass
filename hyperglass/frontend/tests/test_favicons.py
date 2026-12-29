@@ -115,3 +115,16 @@ def test_output_directory_is_created(tmp_path):
     target = tmp_path / "static" / "images" / "favicons"
     generate_favicons(DEFAULT_ICON, target)
     assert (target / "favicon.ico").is_file()
+
+
+def test_tall_svg_source_scales_by_longest_side(tmp_path):
+    """A tall narrow SVG must scale by height rather than overflowing Cairo's surface limit."""
+    source = tmp_path / "tall.svg"
+    source.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="1000" '
+        'viewBox="0 0 20 1000"><rect width="20" height="1000" fill="#c81e1e"/></svg>'
+    )
+    image = load_source(source)
+    assert image.height == 1024
+    assert 0 < image.width < image.height
+    assert generate_favicons(source, tmp_path / "out") == len(EXPECTED_FILES)

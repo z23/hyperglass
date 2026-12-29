@@ -186,6 +186,21 @@ def _devices(
     echo._console.print(Columns(panels))
 
 
+def _is_ssh_device(device: t.Any) -> bool:
+    """Determine whether a configured device connects over SSH."""
+    if device.driver != "netmiko" or "_telnet" in device.platform:
+        return False
+    effective_type = str(device.driver_config.get("device_type", device.get_device_type()))
+    return "_telnet" not in effective_type
+
+
+def _format_host_port(target: str, port: int) -> str:
+    """Format a host/IP and port, bracketing IPv6 addresses."""
+    if ":" in target:
+        return f"[{target}]:{port}"
+    return f"{target}:{port}"
+
+
 @cli.command(name="ssh-algorithms")
 def _ssh_algorithms(
     timeout: float = typer.Option(10, help="Seconds to wait for each device"),
@@ -194,6 +209,7 @@ def _ssh_algorithms(
     """Show which SSH devices could not be reached without SHA-1 algorithms"""
     # Third Party
     from rich.table import Table
+    from rich.markup import escape
 
     # Project
     from hyperglass.state import use_state
@@ -205,9 +221,9 @@ def _ssh_algorithms(
     unchecked = 0
 
     for device in devices:
-        if device.driver != "netmiko" or "_telnet" in device.platform:
+        if not _is_ssh_device(device):
             continue
-        address = f"{device._target}:{device.port}"
+        address = escape(_format_host_port(device._target, device.port))
         if device.proxy is not None:
             # The device is only reachable from the proxy, so what it offers
             # cannot be read from here.
@@ -223,7 +239,9 @@ def _ssh_algorithms(
         elif not result.reachable:
             unchecked += 1
             style = "yellow"
-        table.add_row(device.name, address, result.server_version, result.verdict, style=style)
+        table.add_row(
+            device.name, address, escape(result.server_version), result.verdict, style=style
+        )
         if verbose and result.reachable:
             table.add_row("", "", "key exchange", ", ".join(result.kex))
             table.add_row("", "", "host key", ", ".join(result.host_key))

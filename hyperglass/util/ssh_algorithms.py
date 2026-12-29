@@ -96,7 +96,8 @@ class SSHAlgorithms:
         if not self.modern_host_key:
             missing.append("host key")
         if missing:
-            return f"legacy only ({' and '.join(missing)} need SHA-1)"
+            verb = "needs" if len(missing) == 1 else "need"
+            return f"legacy only ({' and '.join(missing)} {verb} SHA-1)"
         return "ok"
 
 
@@ -159,7 +160,10 @@ def probe(host: str, port: int = 22, timeout: float = 10) -> SSHAlgorithms:
                 raise SSHProbeError("unexpected packet length")
             packet = _read_exactly(sock, packet_length)
             padding_length = packet[0]
-            payload = packet[1 : packet_length - padding_length]
+            payload_end = packet_length - padding_length
+            if payload_end < 1:
+                raise SSHProbeError("unexpected packet padding")
+            payload = packet[1:payload_end]
             kex, host_key = parse_kexinit(payload)
     except SSHProbeError as err:
         return SSHAlgorithms(host=host, port=port, error=str(err))

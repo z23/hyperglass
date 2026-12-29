@@ -97,8 +97,8 @@ def test_mixed_server_is_ok(server):
     ("kex", "keys", "expected"),
     [
         (LEGACY_KEX, LEGACY_KEYS, "legacy only (key exchange and host key need SHA-1)"),
-        (LEGACY_KEX, MODERN_KEYS, "legacy only (key exchange need SHA-1)"),
-        (MODERN_KEX, LEGACY_KEYS, "legacy only (host key need SHA-1)"),
+        (LEGACY_KEX, MODERN_KEYS, "legacy only (key exchange needs SHA-1)"),
+        (MODERN_KEX, LEGACY_KEYS, "legacy only (host key needs SHA-1)"),
     ],
 )
 def test_legacy_only_server_is_flagged(server, kex, keys, expected):
@@ -155,3 +155,14 @@ def test_parse_kexinit_rejects_truncated_lists():
 
 def test_unreachable_result_is_never_legacy():
     assert SSHAlgorithms(host="r1", port=22, error="timed out").legacy_only is False
+
+
+def test_oversized_padding_is_rejected(server):
+    """A packet whose padding exceeds packet_length must not wrap into a negative slice."""
+    fake_kex = bytes([20]) + bytes(16) + struct.pack(">II", 0, 0) + bytes(10)
+    packet_len = 1 + len(fake_kex)
+    bad_packet = struct.pack(">IB", packet_len, packet_len + 1) + fake_kex
+    result = probe("127.0.0.1", server(b"SSH-2.0-BadPad\r\n" + bad_packet), timeout=2)
+    assert result.reachable is False
+    assert result.legacy_only is False
+    assert "padding" in result.verdict.lower()
